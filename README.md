@@ -4,6 +4,8 @@ Pruebas unitarias e integradas con **Jest** y **React Testing Library** para la 
 
 Desarrollo Frontend II (PFY2202) · Semana 6 · Actividad formativa "Desarrollando y ejecutando pruebas unitarias".
 
+**Sitio publicado:** https://m-vargas-h.github.io/pruebas-unitarias-miguel-vargas-pfy2202/
+
 La aplicación es la de la evaluación sumativa anterior ([viajes-miguel-vargas-pfy2202](https://github.com/m-vargas-h/viajes-miguel-vargas-pfy2202)); en este repositorio se agregan las pruebas sin cambiar su funcionamiento.
 
 ## Resultado
@@ -182,3 +184,11 @@ npm test -- --coverage    # pruebas con cobertura
 npm run lint              # revisión con ESLint
 npm run build             # build de producción
 ```
+
+## Despliegue
+
+```bash
+npm run deploy
+```
+
+Genera el build y lo publica en la rama `gh-pages`. El build incluye `404.html`, para que al recargar una ruta interna en GitHub Pages siga funcionando, y `mockServiceWorker.js`, para que MSW responda las APIs también en el sitio publicado. En el repositorio: **Settings → Pages → Deploy from a branch → `gh-pages` / `(root)`**.
