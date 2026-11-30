@@ -1,101 +1,141 @@
-# Viajes Horizonte
+# Pruebas unitarias · Viajes Horizonte
 
-Aplicación de agencia de viajes desarrollada en React donde los usuarios exploran destinos, revisan los vuelos y hoteles disponibles en cada uno y arman su viaje con el costo total. Los destinos se obtienen desde una **API REST mock** y los vuelos y hoteles desde una **API GraphQL mock**, ambas implementadas con **MSW (Mock Service Worker)** y consumidas con `fetch` y **Apollo Client**.
+Pruebas unitarias e integradas con **Jest** y **React Testing Library** para la aplicación de agencia de viajes *Viajes Horizonte*. Todas las llamadas al backend (API REST de destinos y API GraphQL de vuelos y hoteles) se simulan con **MSW (Mock Service Worker)**.
 
-**Sitio publicado:** https://m-vargas-h.github.io/viajes-miguel-vargas-pfy2202/
+Desarrollo Frontend II (PFY2202) · Semana 6 · Actividad formativa "Desarrollando y ejecutando pruebas unitarias".
 
-Desarrollo Frontend II (PFY2202) · Semana 5 · Actividad sumativa "Integrando nuestro frontend con backend".
+La aplicación es la de la evaluación sumativa anterior ([viajes-miguel-vargas-pfy2202](https://github.com/m-vargas-h/viajes-miguel-vargas-pfy2202)); en este repositorio se agregan las pruebas sin cambiar su funcionamiento.
 
-## Tecnologías
-- React 19 + Vite
-- React Router v7 (`react-router`): rutas anidadas con Layout, parámetros dinámicos y lazy loading
-- Apollo Client 4 (`@apollo/client` + `graphql`): consultas GraphQL con `useQuery` y caché normalizada
-- MSW 2 (Mock Service Worker): backend REST y GraphQL simulado en el navegador
-- Tailwind CSS v4: tema con `@theme` y clases reutilizables con `@apply`
-- gh-pages para el despliegue en GitHub Pages
+## Resultado
 
-## Funcionalidades
-- **Inicio:** presentación de la agencia y accesos rápidos a cada destino.
-- **Destinos (REST):** listado con país, continente, descripción y actividades populares. Filtro por continente y búsqueda por nombre o país (sin distinguir tildes).
-- **Detalle de destino:** información del destino (REST) y pestañas **Vuelos** y **Hoteles** (GraphQL) con precios, fechas y disponibilidad. Filtro "solo con disponibilidad" y orden por precio.
-- **Mi viaje:** el usuario elige un vuelo y un hotel del destino, indica pasajeros y noches y ve el desglose y el total. Avisa si las fechas del vuelo no calzan con la disponibilidad del hotel. El plan se mantiene al recargar la página.
-- **Simulador del servidor:** selector en el pie de página para probar cómo responde la aplicación ante fallas del backend (REST y GraphQL).
+**16 archivos de prueba · 72 pruebas · todas aprobadas**
 
-## Páginas y rutas
+| Métrica | Cobertura | Requerido |
+|---------|-----------|-----------|
+| Sentencias (% Stmts) | **97,5 %** | 50 % |
+| Funciones (% Funcs) | **96,21 %** | 50 % |
+| Líneas (% Lines) | **97,79 %** | 50 % |
+| Ramas (% Branch) | 90,64 % | — |
+
+<img src="docs/capturas/cobertura/cobertura-terminal.png" alt="Resultado de npm test -- --coverage en la terminal" width="700">
+<img src="docs/capturas/cobertura/cobertura-terminal1.png" alt="Resultado de npm test -- --coverage en la terminal" width="700">
+
+<img src="docs/capturas/cobertura/cobertura-html.png" alt="Reporte HTML de cobertura" width="700">
+
+## Ejecutar las pruebas
+
+```bash
+npm install
+npm test                  # ejecuta todas las pruebas
+npm test -- --coverage    # pruebas + reporte de cobertura
+```
+
+Con `--coverage` la tabla se muestra en la terminal y además se genera un reporte HTML navegable en `coverage/lcov-report/index.html` (la carpeta `coverage` está en `.gitignore`).
+
+## Tecnologías de prueba
+
+| Herramienta | Uso |
+|-------------|-----|
+| Jest 30 | Ejecuta las pruebas, aserciones (`expect`), funciones simuladas (`jest.fn`) y cobertura |
+| React Testing Library 16 | Renderiza componentes y busca elementos como los ve el usuario (rol, texto, etiqueta) |
+| `@testing-library/user-event` | Simula interacciones reales: clics, escritura, selección de opciones |
+| `@testing-library/jest-dom` | Aserciones sobre el DOM: `toBeInTheDocument`, `toHaveAttribute`, `toBeDisabled`… |
+| MSW 2 (`msw/node`) | Responde las peticiones REST y GraphQL durante las pruebas |
+| `jest-fixed-jsdom` | Entorno jsdom con `fetch`, `Response` y `TextEncoder` de Node, que MSW 2 necesita |
+| Babel | Compila JSX e `import.meta.env` solo para Jest (Vite compila la app por su cuenta) |
+
+## Configuración
+
+| Archivo | Contenido |
+|---------|-----------|
+| `package.json` → `"jest"` | Entorno `jest-fixed-jsdom`, archivo de preparación, transformación con Babel, mapeo de `.css` y archivos incluidos en la cobertura |
+| `babel.config.cjs` | Presets de Babel para Node y JSX, y reemplazo de `import.meta.env` |
+| `src/setupTests.js` | Carga `jest-dom` e inicia el servidor MSW antes de las pruebas; después de cada prueba restablece los handlers, el escenario del simulador y el almacenamiento |
+| `src/mocks/server.js` | `setupServer` de MSW con los mismos handlers que usa el navegador |
+| `src/test-utils/renderizar.jsx` | `renderizar(ui, { ruta })`: monta un componente con Apollo, el plan de viaje y `MemoryRouter`, igual que `App`. `guardarPlan()` deja un plan en `localStorage` antes de renderizar |
+
+Detalles de la configuración:
+- **`collectCoverageFrom`** mide solo el código de la aplicación: se excluyen `main.jsx` (arranque del worker), `src/mocks/` (backend simulado) y los propios archivos de prueba.
+- **`transformIgnorePatterns`** permite que Babel compile tres dependencias internas de MSW que solo se publican como módulos ES.
+- Cada render crea un **cliente Apollo con caché vacía**, para que una prueba no reciba los vuelos u hoteles que cargó otra.
+
+## Simulación del backend con MSW
+
+Las pruebas usan los mismos handlers de la aplicación (`src/mocks/handlers.js`), así que validan el frontend contra las mismas respuestas que se ven en el navegador. No se simula `fetch` con `jest.fn()` ni se usa `MockedProvider` de Apollo: las peticiones salen realmente y MSW las responde.
+
+- **Sin retraso en las pruebas:** el retraso de 800 ms del mock se omite cuando `NODE_ENV` es `test`.
+- **Errores por prueba:** `server.use(...)` reemplaza un handler solo durante una prueba, por ejemplo un estado 500, una falla de red o un `errors` de GraphQL. También se usa el escenario del simulador (`cambiarEscenario`).
+- **Ninguna petición sin mock:** el servidor se inicia con `onUnhandledRequest: 'error'`, así una llamada sin handler hace fallar la prueba.
+
+```js
+// Ejemplo: la API GraphQL falla con un 500 y el usuario reintenta
+server.use(graphql.query('ObtenerHoteles', () => HttpResponse.json({}, { status: 500 })))
+await abrirDestino()
+await userEvent.click(screen.getByRole('button', { name: 'Hoteles' }))
+const alerta = await screen.findByRole('alert')
+
+server.resetHandlers()
+await userEvent.click(within(alerta).getByRole('button', { name: 'Reintentar' }))
+expect(await screen.findByText('3 hoteles · ordenados por precio')).toBeInTheDocument()
+```
+
+## Organización de las pruebas
+
+Las pruebas están en `src/__tests__/`, con la misma estructura de carpetas que el código que prueban.
+
+| Archivo | Pruebas | Qué valida |
+|---------|:------:|------------|
+| `App.test.jsx` | 1 | La app completa carga el inicio con los 7 destinos desde la API REST |
+| `api/clienteApi.test.js` | 6 | Respuesta correcta, 404, 500, falla de red, respuesta que no es JSON y petición cancelada |
+| `api/errores.test.js` | 5 | `ErrorApi` (título, sugerencia, si se puede reintentar) y traducción de estados HTTP |
+| `graphql/errores.test.js` | 3 | Tiempo agotado, falla de red y error desconocido en GraphQL |
+| `utils/formato.test.js` | 4 | Precios en formato chileno, fechas, plurales y noches entre fechas |
+| `utils/validaciones.test.js` | 5 | Validación del formato de destinos, vuelos y hoteles |
+| `context/ViajeProvider.test.jsx` | 8 | Estado global del plan: elegir y quitar opciones, cambio de destino, límites, plan guardado corrupto |
+| `components/Boton.test.jsx` | 2 | Botón o enlace según sus props |
+| `components/Header.test.jsx` | 4 | Menú, enlace activo según la ruta y contador de opciones elegidas |
+| `components/SimuladorBackend.test.jsx` | 2 | Cambio de escenario del backend y guardado en `sessionStorage` |
+| `components/pages/Destinos.test.jsx` | 5 | Carga, filtro por continente, búsqueda sin tildes, limpiar filtros y datos de respaldo cuando falla la actualización |
+| `components/pages/Destinos.errores.test.jsx` | 3 | Formato inválido, error 500 y sin conexión con "Reintentar" (archivo aparte para partir sin caché) |
+| `components/pages/DetalleDestino.test.jsx` | 14 | Destino por REST, vuelos y hoteles por GraphQL ordenados por precio, filtro de disponibilidad, elegir y quitar opciones, 404 y 7 tipos de error GraphQL |
+| `components/pages/MiViaje.test.jsx` | 8 | Cálculo del total, cambio de pasajeros y noches, límites, aviso de fechas y vaciar el plan |
+| `components/pages/NoEncontrada.test.jsx` | 1 | Una ruta inexistente muestra la página 404 dentro del layout |
+| `flujos/PlanificarViaje.test.jsx` | 1 | Flujo completo del usuario: inicio → buscar destino → elegir vuelo y hotel → Mi viaje con el total |
+
+Criterios seguidos:
+- Los elementos se buscan **por rol y nombre accesible** (`getByRole('button', { name: 'Reintentar' })`) y no por clases CSS, igual que los encontraría un usuario o un lector de pantalla.
+- Cada prueba deja todo como lo encontró: `setupTests.js` restablece handlers, escenario, `localStorage` y `sessionStorage`.
+- Además del caso correcto, se prueban los estados de **carga, error, lista vacía y datos de respaldo**.
+
+### Diferencias con el ejemplo de la guía
+
+| Guía | Este proyecto | Motivo |
+|------|---------------|--------|
+| Create React App (Jest ya configurado) | Vite + Jest configurado a mano | El proyecto de la semana 5 usa Vite |
+| `fetch` simulado con `jest.fn()` y GraphQL con `MockedProvider` | MSW para REST y GraphQL | Las instrucciones piden MSW para todas las integraciones con el backend |
+| Pruebas junto a cada componente | Carpeta `src/__tests__/` | Separa las pruebas del código de la aplicación |
+
+## La aplicación
+
+Agencia de viajes donde el usuario explora destinos, revisa los vuelos y hoteles de cada uno y arma su viaje con el costo total.
+
 | Ruta | Página | Datos |
 |------|--------|-------|
 | `/` | Inicio | REST `/api/destinos` |
-| `/destinos` | Destinos | REST `/api/destinos` |
-| `/destinos/:destinoId` | Detalle de destino | REST `/api/destinos/:id` + GraphQL `ObtenerVuelos` y `ObtenerHoteles` |
-| `/mi-viaje` | Mi viaje | Estado global (Context + `localStorage`) |
+| `/destinos` | Destinos: filtro por continente y búsqueda | REST `/api/destinos` |
+| `/destinos/:destinoId` | Detalle: pestañas Vuelos y Hoteles, filtro de disponibilidad y orden por precio | REST `/api/destinos/:id` + GraphQL `ObtenerVuelos` y `ObtenerHoteles` |
+| `/mi-viaje` | Mi viaje: resumen, pasajeros, noches y total | Estado global (Context + `localStorage`) |
 | `*` | No encontrada | — |
 
-Las rutas se definen en `src/routes/AppRoutes.jsx` como rutas anidadas de `Layout` (Header + `Outlet` + Footer). Las páginas se cargan con `React.lazy` y `Suspense`. El `BrowserRouter` usa `basename` con la base del sitio y el build genera `404.html` para que una ruta interna recargada en GitHub Pages siga funcionando.
+**Tecnologías:** React 19 + Vite, React Router v7, Apollo Client 4, MSW 2 y Tailwind CSS v4.
 
-## Backend mock (MSW)
-Los handlers están en `src/mocks/handlers.js` y los datos en `src/mocks/datos/`. Cada respuesta tiene un retraso simulado de 800 ms. `src/main.jsx` inicia el worker antes de renderizar la aplicación; se mantiene activo en producción porque el sitio publicado no tiene un backend real.
+El selector del pie de página (*Simular respuesta del servidor*) cambia la respuesta de todos los endpoints: normal, error 500, sin conexión, respuesta lenta o formato inválido. Las pruebas lo usan para revisar el manejo de errores.
 
-### API REST: destinos
-| Método | Endpoint | Respuesta | Errores |
-|--------|----------|-----------|---------|
-| GET | `/api/destinos` | Lista de destinos (`id`, `nombre`, `pais`, `continente`, `descripcion`, `actividades`) | — |
-| GET | `/api/destinos/:id` | Un destino | 404 si no existe |
+### Estructura del proyecto
 
-Cliente: `src/api/clienteApi.js` (fetch con tiempo límite de 5 s) y `src/api/destinosApi.js` (rutas, validación del formato y caché en memoria).
-
-### API GraphQL: vuelos y hoteles
-Endpoint `/graphql`. Las consultas están en `src/graphql/consultas.js` y el cliente Apollo en `src/graphql/cliente.js`.
-
-```graphql
-query ObtenerVuelos($destinoId: ID!) {
-  vuelos(destinoId: $destinoId) {
-    id aerolinea numeroVuelo origen llegada
-    fechaSalida fechaRegreso escalas duracion
-    precio asientosDisponibles
-  }
-}
-
-query ObtenerHoteles($destinoId: ID!) {
-  hoteles(destinoId: $destinoId) {
-    id nombre estrellas ubicacion precioNoche
-    disponibleDesde disponibleHasta habitacionesDisponibles servicios
-  }
-}
-```
-
-Si el destino no existe, la respuesta trae el arreglo `errors` con el código `NOT_FOUND`, como un servidor GraphQL real.
-
-### Simulador del servidor
-El selector del pie de página (`src/mocks/escenario.js`) cambia la respuesta de **todos** los endpoints REST y GraphQL. La opción se guarda en `sessionStorage`.
-
-| Escenario | Respuesta del mock |
-|-----------|--------------------|
-| Normal | Datos correctos |
-| Error 500 del servidor | Estado 500 con mensaje de error |
-| Sin conexión | Falla de red (`HttpResponse.error()`) |
-| Respuesta lenta | Retraso de 8 s, supera el tiempo de espera del cliente (5 s) |
-| Respuesta con formato inválido | Estado 200 con una estructura distinta a la esperada |
-
-## Manejo de errores
-REST y GraphQL se muestran con los mismos componentes (`MensajeError`, `AvisoRespaldo`) porque ambos se traducen a un `ErrorApi` (`src/api/errores.js`). Los errores de Apollo se convierten en `src/graphql/errores.js`.
-
-| Tipo | Causa REST | Causa GraphQL | Acción |
-|------|------------|---------------|--------|
-| `noEncontrado` | Estado 404 | `errors` con código `NOT_FOUND` | Volver a destinos |
-| `servidor` | Estado 5xx | `ServerError` con estado 5xx | Reintentar |
-| `red` | `fetch` falla | `TypeError` de red | Reintentar |
-| `tiempoAgotado` | Más de 5 s | Más de 5 s (`fetch` del `HttpLink` con tiempo límite) | Reintentar |
-| `formatoInvalido` | Datos que no pasan la validación | Respuesta sin `data` o datos que no pasan la validación | Reintentar |
-
-## Manejo de estado
-- **`useState`:** filtros de continente y búsqueda, pestaña activa, filtro de disponibilidad, escenario del simulador y plan de viaje.
-- **`useEffect`:** peticiones REST en `useConsulta` (con cancelación al desmontar) y guardado del plan de viaje en `localStorage`.
-- **Context:** `ViajeProvider` comparte el plan de viaje entre el detalle del destino, la página Mi viaje y el contador del menú.
-- **Caché:** respuestas REST en memoria por 5 minutos (`src/api/cache.js`) y caché normalizada de Apollo para GraphQL (al volver a una pestaña ya consultada se muestra al instante).
-
-## Estructura del proyecto
 ```
 src/
+├── __tests__/      Pruebas (Jest + React Testing Library)
 ├── api/            Cliente REST, rutas de destinos, caché y errores
 ├── components/     Componentes reutilizables (tarjetas, filtros, mensajes, layout)
 │   └── pages/      Home, Destinos, DetalleDestino, MiViaje, NoEncontrada
@@ -103,69 +143,42 @@ src/
 ├── context/        Contexto y proveedor del plan de viaje
 ├── graphql/        Cliente Apollo, consultas gql y traducción de errores
 ├── hooks/          useConsulta (REST), useConsultaGraphql (Apollo), useViaje
-├── mocks/          Worker MSW, handlers REST y GraphQL, escenarios y datos
+├── mocks/          Handlers REST y GraphQL, worker (navegador), server (pruebas) y datos
 ├── routes/         Definición de rutas
-└── utils/          Formato de precios y fechas, validaciones
+├── test-utils/     Render con proveedores para las pruebas
+├── utils/          Formato de precios y fechas, validaciones
+└── setupTests.js   Preparación de Jest y MSW
 ```
-
-`VuelosDestino` y `HotelesDestino` solo configuran el componente genérico `OpcionesViaje` (carga, error, filtro y orden), que a su vez usa `TarjetaVuelo` o `TarjetaHotel`.
-
-## Diseño responsivo
-Grilla de 1 columna en teléfono, 2 en tablet y 3 en PC. El menú y los filtros se reacomodan con `flex-wrap`, y en Mi viaje el resumen pasa al costado desde 1024 px.
-
-<img src="docs/capturas/pc/escritorio-hoteles.png" alt="Detalle de Roma con hoteles en PC" width="640"> <img src="docs/capturas/tablet/tablet-vuelos.png" alt="Detalle de Roma con vuelos en tablet" width="300">
-
-Las demás capturas de cada vista (destinos, vuelos, hoteles, Mi viaje y un estado de error) están en las carpetas [`docs/capturas/pc`](docs/capturas/pc), [`docs/capturas/tablet`](docs/capturas/tablet) y [`docs/capturas/telefono`](docs/capturas/telefono).
 
 ## Pruebas en navegadores
-La aplicación se probó en Brave (PC), Opera (teléfono) y Safari (tablet). Cada prueba se realizó en los tres navegadores; se adjunta una captura de uno de los dispositivos.
 
-1. **Inicio:** se muestran los accesos rápidos a los destinos (teléfono).
+Además de las pruebas automatizadas, la aplicación se revisó manualmente en tres navegadores:
 
-   <img src="docs/capturas/telefono/prueba-1-inicio.png" alt="Prueba 1: inicio en teléfono" width="250">
+| Navegador | Versión | Motor | Dispositivo | Sistema operativo |
+|-----------|---------|-------|-------------|-------------------|
+| Brave | 1.100.59 (64 bits) | Chromium 158.0.8127.92 | PC | Windows 11 Home 25H2 (compilación 26200.9974) |
+| Opera GX | 3.3.19 | Chromium 157.0.8103.50 | Teléfono Xiaomi 14T | Android 16 (HyperOS 3.0.303.0) |
+| Safari | 27.2 | WebKit | Tablet iPad | iPadOS 27.2.1 |
 
-2. **Destinos:** listado, filtro por continente y búsqueda sin tildes (PC).
+**Compatibilidad:** Tailwind CSS v4 requiere Chromium 111+ y Safari 16.4+. El tiempo límite de las peticiones usa `AbortSignal.any` (Chromium 116+, Safari 17.4+). Los tres navegadores probados superan estas versiones.
 
-   <img src="docs/capturas/pc/prueba-2-destinos.png" alt="Prueba 2: destinos en PC" width="600">
+### Comparación de una misma vista
 
-3. **Detalle de destino:** vuelos y hoteles obtenidos por GraphQL y cambio de pestaña (tablet).
+| Vista | Brave · PC | Safari · iPad | Opera GX · Teléfono |
+|-------|:----------:|:-------------:|:-------------------:|
+| Destinos | <img src="docs/capturas/pc/prueba-2-destinos.png" alt="Destinos en Brave" width="320"> | <img src="docs/capturas/tablet/prueba-2-destinos.png" alt="Destinos en Safari" width="220"> | <img src="docs/capturas/telefono/prueba-2-destinos.png" alt="Destinos en Opera GX" width="140"> |
+| Detalle de destino | <img src="docs/capturas/pc/prueba-3-detalle.png" alt="Detalle en Brave" width="320"> | <img src="docs/capturas/tablet/prueba-3-detalle.png" alt="Detalle en Safari" width="220"> | <img src="docs/capturas/telefono/prueba-3-detalle.png" alt="Detalle en Opera GX" width="140"> |
+| Mi viaje | <img src="docs/capturas/pc/prueba-6-mi-viaje.png" alt="Mi viaje en Brave" width="320"> | <img src="docs/capturas/tablet/prueba-6-mi-viaje.png" alt="Mi viaje en Safari" width="220"> | <img src="docs/capturas/telefono/prueba-6-mi-viaje.png" alt="Mi viaje en Opera GX" width="140"> |
+| Error simulado | <img src="docs/capturas/pc/prueba-8-error.png" alt="Error en Brave" width="320"> | <img src="docs/capturas/tablet/prueba-8-error.png" alt="Error en Safari" width="220"> | <img src="docs/capturas/telefono/prueba-8-error.png" alt="Error en Opera GX" width="140"> |
 
-   <img src="docs/capturas/tablet/prueba-3-detalle.png" alt="Prueba 3: detalle de destino en tablet" width="400">
-
-4. **Disponibilidad y orden:** filtro "solo con disponibilidad" y orden por precio (teléfono).
-
-   <img src="docs/capturas/telefono/prueba-4-disponibilidad.png" alt="Prueba 4: filtro de disponibilidad en teléfono" width="250">
-
-5. **Selección:** elegir vuelo y hotel, y contador en el menú (PC).
-
-   <img src="docs/capturas/pc/prueba-5-seleccion.png" alt="Prueba 5: selección de vuelo y hotel en PC" width="600">
-
-6. **Mi viaje:** cálculo del total, cambio de pasajeros y noches, y el plan se mantiene al recargar (tablet).
-
-   <img src="docs/capturas/tablet/prueba-6-mi-viaje.png" alt="Prueba 6: Mi viaje en tablet" width="400">
-
-7. **Navegación:** atrás y adelante, recarga en una ruta interna y ruta inexistente (404) (teléfono).
-
-   <img src="docs/capturas/telefono/prueba-7-404.png" alt="Prueba 7: página 404 en teléfono" width="250">
-
-8. **Simulador del servidor:** errores REST y GraphQL con la opción "Reintentar" (PC).
-
-   <img src="docs/capturas/pc/prueba-8-error.png" alt="Prueba 8: error simulado en PC" width="600">
-
-9. **Diseño responsivo:** la vista se adapta al tamaño de pantalla de cada dispositivo (tablet).
-
-   <img src="docs/capturas/tablet/prueba-9-responsivo.png" alt="Prueba 9: vista responsiva en tablet" width="400">
-
-**Compatibilidad:** Tailwind CSS v4 requiere navegadores Chromium 111+ (base de Brave y Opera) y Safari 16.4+. El tiempo límite de las peticiones usa `AbortSignal.any` (Chromium 116+, Safari 17.4+).
+Las capturas de las 9 pruebas en cada navegador están en [`docs/capturas/pc`](docs/capturas/pc), [`docs/capturas/tablet`](docs/capturas/tablet) y [`docs/capturas/telefono`](docs/capturas/telefono). Los archivos tienen el mismo nombre en las tres carpetas (`prueba-1-inicio.png` … `prueba-9-responsivo.png`).
 
 ## Instalación y ejecución
+
 ```bash
 npm install
-npm run dev
+npm run dev               # servidor de desarrollo
+npm test -- --coverage    # pruebas con cobertura
+npm run lint              # revisión con ESLint
+npm run build             # build de producción
 ```
-
-## Despliegue
-```bash
-npm run deploy
-```
-Genera el build (con `404.html`) y lo publica en la rama `gh-pages`. En el repositorio: **Settings → Pages → Deploy from a branch → `gh-pages` / `(root)`**.
